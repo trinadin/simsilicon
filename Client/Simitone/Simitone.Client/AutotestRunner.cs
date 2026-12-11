@@ -30739,7 +30739,16 @@ namespace Simitone.Client
                     // all 11 dependencies are listed, the section ladder is
                     // present, line endings are CRLF-only, and the .pub is the
                     // simpleEncode transform of the .ini body (round-trip).
-                    var iniFiles = Directory.GetFiles(famDir, "faminfo_*.ini");
+                    var iniDir = famDir;
+                    try
+                    {
+                        var up = Content.Get()?.Neighborhood?.UserPath;
+                        if (!string.IsNullOrEmpty(up)) iniDir = Path.Combine(up, "Export");
+                    }
+                    catch { }
+                    var iniFiles = Directory.Exists(iniDir)
+                        ? Directory.GetFiles(iniDir, "faminfo_*.ini")
+                        : new string[0];
                     ok &= iniFiles.Length == 1;
                     if (iniFiles.Length == 1)
                     {

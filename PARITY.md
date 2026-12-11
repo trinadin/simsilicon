@@ -389,18 +389,20 @@ directive to reconcile the REL-10 disclosures):** the malformed path now runs
 the full native `CleanupPeople(module, null)` law — error-10 report, persons
 flush queues, every non-person object runs its entry-point-3 check tree and
 deregisters (scheduler-safe end-of-frame), conditional tutorial-pointer
-clear; `g13clean` in the default suite. **Web export still omits the
-`faminfo_<id>.ini`/`.pub` publishing metadata — RECLASSIFIED 2026-12-11
-(deeper-dig round): NOT receiver-gated.** `MakePublishingInfo` is called by
-`ExportHTML` itself (file `0x221D68`), i.e. the path the port implements; the
-whole writer (`MakePublishingInfo` + `MakeIniBodyStringSection` ×8 +
-`htmlEncrypt` → `simpleEncode`) and its entire literal vocabulary
-(`0x609367…0x6096B0`) are decoded, including the cipher
-(`dst[i] = prev ^ src[i]`, `prev` seeded `0xBF`, trailing 32-bit product
-checksum little-endian, 64,000-byte cap). Carded as
-[ENG-29](../../coordination/tasks/ENG-29.md) for implementation. ~~dead
-TheSims.com teleport packages~~ — the dead receiver is irrelevant to the
-producer. And the
+clear; `g13clean` in the default suite. **The `faminfo_<id>.ini`/`.pub`
+publishing metadata is PORTED (ENG-29, 2026-12-11)** — reclassified from
+"receiver-gated": `MakePublishingInfo` is called by `ExportHTML` itself (file
+`0x221D68`), i.e. the path the port implements. The writer
+(`MakePublishingInfo` + `MakeIniBodyStringSection` ×8 + `htmlEncrypt` →
+`simpleEncode`), its entire literal vocabulary (`0x609367…0x6096B0`) and the
+cipher (`dst[i] = prev ^ src[i]`, `prev` seeded `0xBF`, trailing 32-bit
+product checksum little-endian, 64,000-byte cap) are decoded and implemented;
+the files land in the native destination `<UserData>/Export/` (the two
+`ConstructUserDataPath` calls) and `webexport` pins both, including a
+`.pub` → `.ini` round-trip. Disclosed: the `[FamilyInfo]` keys reuse the page
+token vocabulary and the eight body-dependency inventories are `num=0` until
+per-outfit selector inventories are modelled. ~~dead TheSims.com teleport
+packages~~ — the dead receiver is irrelevant to the producer. And the
 ~~`_Sim_Lane` path fragment is unresolved~~ **(implemented: OriginalWebExporter composes `lot + "_Sim_Lane"` template folders; webexport in the default suite)** (the gendered-job-titles omission was RETIRED
 by EXP-16 — titles now export on the native law).
 

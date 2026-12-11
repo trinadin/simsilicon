@@ -989,7 +989,7 @@ namespace Simitone.Client.UI.Model
                 numFloors > 0 ? Seq(numFloors) : null);
             AppendInventorySection(sb, "walls", 0, null);
             AppendInventorySection(sb, "objects",
-                objectGuids != null ? objectGuids.Count : 0, null);
+                objectGuids != null ? objectGuids.Count : 0, objectGuids);
 
             return sb.ToString();
         }
@@ -1018,9 +1018,12 @@ namespace Simitone.Client.UI.Model
             return s.Length == 0 ? "Family" : s;
         }
 
-        /// <summary>Writes faminfo_&lt;id&gt;.ini and .pub beside the family pages
-        /// (the native writes them into the same export directory; the id is
-        /// Family+0x10c, i.e. the FAMI chunk id).</summary>
+        /// <summary>Writes faminfo_&lt;id&gt;.ini and .pub into the native
+        /// destination: MakePublishingInfo builds its two paths with
+        /// ConstructUserDataPath(NULL, GetStringConstant(87), &amp;out) — i.e.
+        /// &lt;UserData&gt;/&lt;Export&gt;/ — which in the port is
+        /// Neighborhood.UserPath/Export (the same folder the family .fam
+        /// export already uses). The id is Family+0x10c (the FAMI chunk id).</summary>
         internal static void WritePublishingInfo(string famRoot,
             FSO.Files.Formats.IFF.Chunks.FAMI family, string famName,
             IDictionary<string, string> tok, FSO.SimAntics.VM vm)
@@ -1043,13 +1046,25 @@ namespace Simitone.Client.UI.Model
                 }
                 catch { }
 
+                var dir = famRoot;
+                try
+                {
+                    var userPath = FSO.Content.Content.Get()?.Neighborhood?.UserPath;
+                    if (!string.IsNullOrEmpty(userPath))
+                    {
+                        dir = Path.Combine(userPath, "Export");
+                        Directory.CreateDirectory(dir);
+                    }
+                }
+                catch { }
+
                 var body = Encoding.Latin1.GetBytes(
                     BuildPublishingIni(family, famName, tok, floors, guids));
                 var id = family != null ? family.ChunkID : 0;
-                File.WriteAllBytes(Path.Combine(famRoot, "faminfo_" + id + ".ini"), body);
+                File.WriteAllBytes(Path.Combine(dir, "faminfo_" + id + ".ini"), body);
                 var pub = SimpleEncode(body);
                 if (pub != null)
-                    File.WriteAllBytes(Path.Combine(famRoot, "faminfo_" + id + ".pub"), pub);
+                    File.WriteAllBytes(Path.Combine(dir, "faminfo_" + id + ".pub"), pub);
                 PublishingInfoWrites++;
             }
             catch (Exception ex)
