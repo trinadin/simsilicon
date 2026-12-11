@@ -167,8 +167,16 @@ idiom + a bounded watchdog. TWO consecutive 156/0 batteries on merged main
   TSPaint fires SendButtonCommand(19) when elapsed > 333 ->
   cWinCamPanel::TSOnCommand(19) -> SetupPopup(index) (stores the source
   button, DEPRESSES it — the r193 'phantom buttons while held' — and mounts
-  the sheets until release). DwellMs = 333 in the port (clock-unit caveat:
-  ms is the only plausible reading; 60 Hz ticks would be 5.5 s). The view's
+  the sheets until release). DwellMs = 333 in the port. **Clock unit PROVEN
+  ms (2026-12-11):** the stamp field `+0x154` and the compare are both
+  `cTSWinBtn::TSPaint` (file `0x50CDC0`): `bl timeGetTime` → `lwz r4,0x154` →
+  `lwz r0,0x150` (333) → `subf` → `cmplw` → `ble` (unsigned, wrap-safe);
+  `timeGetTime` (file `0x18220`) divides the `mftbu/mftb` counter by 32 and
+  scales it, and `InitMilliseconds` (file `0x18340`) calibrates that scale
+  against a 500,000-unit (0.5 s) `UnsignedWide` window with the constants
+  500.0 and 2.0 pinned in pool `0x5A2AE8` — i.e. scaling to exactly 1000
+  units/s = milliseconds. Only nit vs the port: native `>` where
+  UIOriginalViewPie uses `>=`. The view's
   cmd-13/pie path is the pie's own modal re-arm. Drag retained as secondary
   arm; 3D hold-steering excluded. `uiviewpie` pins the 332/333 boundary. UI-38b
   CLOSED the two unbanked filter laws (2026-10-09): **filter persistence**
