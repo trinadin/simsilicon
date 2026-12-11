@@ -230,6 +230,9 @@ namespace Simitone.Client.UI.Model
                     WritePage(Path.Combine(famRoot, "scrapbook_popup" + i + ".html"), popupTpl, tok);
                 }
 
+                // ---- ENG-29: faminfo_<id>.ini / .pub (native MakePublishingInfo) ----
+                WritePublishingInfo(famRoot, family, famName, baseTokens, vm);
+
                 // ---- FamilyGFX ----
                 for (int i = 0; i < members.Count; i++)
                 {
@@ -861,6 +864,198 @@ namespace Simitone.Client.UI.Model
                 var name = Path.GetFileName(dir);
                 if (name.Equals("LotTemplates", StringComparison.OrdinalIgnoreCase)) continue;
                 CopyTree(dir, Path.Combine(to, name));
+            }
+        }
+
+        // ==================================================================
+        // ENG-29 — faminfo_<id>.ini / .pub (native MakePublishingInfo @ file
+        // 0x222190, called BY ExportHTML @ 0x221D68). The whole literal
+        // vocabulary is verbatim from 0x609360..0x6096C0 (Pascal strings that
+        // carry their own CRLF); sections are separated by a blank line.
+        // ==================================================================
+
+        /// <summary>The eleven dependency names, verbatim from the native
+        /// literal block; the list is 1-based and fixed.</summary>
+        internal static readonly string[] PublishingDependencies =
+        {
+            "skin_tex", "skin_model", "head_tex", "head_model",
+            "hand_open_left_tex", "hand_open_left_model",
+            "hand_open_right_tex", "hand_open_right_model",
+            "floors", "walls", "objects"
+        };
+
+        /// <summary>The eight body/outfit sections the native emits through
+        /// MakeIniBodyStringSection (file 0x222F40, called 8x in a row).</summary>
+        private const int PublishingBodySections = 8;
+
+        /// <summary>Completed faminfo writes (probe).</summary>
+        public static int PublishingInfoWrites;
+
+        /// <summary>native simpleEncode(const char*, long, char*) @ file
+        /// 0x24AB70 — the cipher htmlEncrypt (0x223190) wraps. dst[i] =
+        /// prev ^ src[i] with prev seeded 0xBF, plus a rolling 32-bit product
+        /// checksum appended little-endian (LSB first). The native destination
+        /// buffer is capped at 0xFA00 (64,000) bytes.</summary>
+        public static byte[] SimpleEncode(byte[] src)
+        {
+            if (src == null || src.Length + 4 > 0xFA00) return null;
+            var dst = new byte[src.Length + 4];
+            uint state = 0xBF;
+            byte prev = 0xBF;
+            for (int i = 0; i < src.Length; i++)
+            {
+                if (state == 0) state = 0xBF;
+                byte c = src[i];
+                state = unchecked(state * (uint)(int)(sbyte)c);
+                byte o = (byte)(prev ^ c);
+                dst[i] = o;
+                prev = o;
+            }
+            dst[src.Length] = (byte)(state & 0xFF);
+            dst[src.Length + 1] = (byte)((state >> 8) & 0xFF);
+            dst[src.Length + 2] = (byte)((state >> 16) & 0xFF);
+            dst[src.Length + 3] = (byte)((state >> 24) & 0xFF);
+            return dst;
+        }
+
+        /// <summary>Inverse of <see cref="SimpleEncode"/> — used by the gate to
+        /// prove the .pub round-trips to the .ini body.</summary>
+        public static byte[] SimpleDecode(byte[] src)
+        {
+            if (src == null || src.Length < 4) return null;
+            int n = src.Length - 4;
+            var dst = new byte[n];
+            byte prev = 0xBF;
+            for (int i = 0; i < n; i++)
+            {
+                dst[i] = (byte)(prev ^ src[i]);
+                prev = src[i];
+            }
+            return dst;
+        }
+
+        /// <summary>The [FamilyInfo] rows: the same sims_family_* vocabulary the
+        /// page tokens use (GenerateFamilyAndScrapbookData produces both).</summary>
+        private static readonly string[] PublishingFamilyInfoKeys =
+        {
+            "sims_family_name", "sims_family_cashbalance", "sims_family_daysexist",
+            "sims_family_nummembers", "sims_family_numfriends"
+        };
+
+        /// <summary>Builds the faminfo .ini body 1:1 with the decoded literal
+        /// block. DISCLOSED inference: the [FamilyInfo] keys reuse the page
+        /// token names (the native vectors come from the same generators), the
+        /// invented inventory counts for the eight body sections are 0 (the
+        /// native enumerates per-outfit selectors, which the port does not
+        /// model yet), and WebPages lists the emitted pages comma-separated.</summary>
+        internal static string BuildPublishingIni(FSO.Files.Formats.IFF.Chunks.FAMI family,
+            string famName, IDictionary<string, string> tok, int numFloors, IList<uint> objectGuids)
+        {
+            Func<string, string> val = k =>
+            {
+                string v;
+                return (tok != null && tok.TryGetValue(k, out v)) ? (v ?? "") : "";
+            };
+            var sb = new System.Text.StringBuilder(2048);
+            sb.Append("[Content]\r\n");
+            sb.Append("Type=FamilyHouse\r\n");
+            sb.Append("\r\n[FamilyHouse]\r\n");
+            sb.Append("FamFile=").Append(ShortFileName(famName)).Append(".fam\r\n");
+            sb.Append("FamilyStats=FamilyInfo\r\n");
+            sb.Append("GameVersion=")
+              .Append(FSO.Client.GlobalSettings.Default.ClientVersion ?? "").Append("\r\n");
+            sb.Append("GameEdition=").Append(val("sims_game_edition")).Append("\r\n");
+            sb.Append("HouseStats=HouseInfo\r\n");
+            sb.Append("Description=FamilyDescription\r\n");
+            sb.Append("DownloadPath=UserData\\Import\r\n");
+            sb.Append("NumDependencies=").Append(PublishingDependencies.Length).Append("\r\n");
+            for (int i = 0; i < PublishingDependencies.Length; i++)
+                sb.Append("Dependency").Append(i + 1).Append('=')
+                  .Append(PublishingDependencies[i]).Append("\r\n");
+
+            // [FamilyInfo] / [FamilyDescription] — plain key=value sections.
+            sb.Append("\r\n[FamilyInfo]\r\n");
+            foreach (var k in PublishingFamilyInfoKeys)
+                sb.Append(k).Append('=').Append(val(k)).Append("\r\n");
+            sb.Append("\r\n[FamilyDescription]\r\n");
+            sb.Append("description=").Append(val("sims_family_description")).Append("\r\n");
+
+            sb.Append("WebPages=familyhome.html,house.html\r\n");
+
+            // The eight body/outfit sections, then the three house sections.
+            for (int i = 0; i < PublishingBodySections; i++)
+                AppendInventorySection(sb, PublishingDependencies[i], 0, null);
+            AppendInventorySection(sb, "floors", numFloors,
+                numFloors > 0 ? Seq(numFloors) : null);
+            AppendInventorySection(sb, "walls", 0, null);
+            AppendInventorySection(sb, "objects",
+                objectGuids != null ? objectGuids.Count : 0, null);
+
+            return sb.ToString();
+        }
+
+        private static void AppendInventorySection(System.Text.StringBuilder sb, string name,
+            int count, IList<uint> values)
+        {
+            sb.Append("\r\n[").Append(name).Append("]\r\n");
+            sb.Append("num=").Append(count).Append("\r\n");
+            if (values == null) return;
+            for (int i = 0; i < values.Count; i++)
+                sb.Append(name).Append(i + 1).Append("=\"")
+                  .Append(values[i].ToString("X8")).Append("\"\r\n");
+        }
+
+        private static IList<uint> Seq(int n)
+        {
+            var l = new List<uint>(n);
+            for (int i = 1; i <= n; i++) l.Add((uint)i);
+            return l;
+        }
+
+        private static string ShortFileName(string famName)
+        {
+            var s = new string((famName ?? "Family").Where(char.IsLetterOrDigit).ToArray());
+            return s.Length == 0 ? "Family" : s;
+        }
+
+        /// <summary>Writes faminfo_&lt;id&gt;.ini and .pub beside the family pages
+        /// (the native writes them into the same export directory; the id is
+        /// Family+0x10c, i.e. the FAMI chunk id).</summary>
+        internal static void WritePublishingInfo(string famRoot,
+            FSO.Files.Formats.IFF.Chunks.FAMI family, string famName,
+            IDictionary<string, string> tok, FSO.SimAntics.VM vm)
+        {
+            try
+            {
+                int floors = 0;
+                var guids = new List<uint>();
+                try
+                {
+                    floors = CountFloors(vm);
+                    if (vm != null && vm.Entities != null)
+                        foreach (var e in vm.Entities)
+                        {
+                            if (e == null || e is FSO.SimAntics.VMAvatar) continue;
+                            var obj = e.Object;
+                            if (obj == null || obj.OBJ == null) continue;
+                            guids.Add(obj.OBJ.GUID);
+                        }
+                }
+                catch { }
+
+                var body = Encoding.Latin1.GetBytes(
+                    BuildPublishingIni(family, famName, tok, floors, guids));
+                var id = family != null ? family.ChunkID : 0;
+                File.WriteAllBytes(Path.Combine(famRoot, "faminfo_" + id + ".ini"), body);
+                var pub = SimpleEncode(body);
+                if (pub != null)
+                    File.WriteAllBytes(Path.Combine(famRoot, "faminfo_" + id + ".pub"), pub);
+                PublishingInfoWrites++;
+            }
+            catch (Exception ex)
+            {
+                Simitone.Client.GameLog.Write("webexport: faminfo EXC "
+                    + ex.GetType().Name + " " + ex.Message);
             }
         }
 

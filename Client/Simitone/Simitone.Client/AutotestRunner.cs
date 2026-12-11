@@ -30733,6 +30733,49 @@ namespace Simitone.Client
                     ok &= Directory.GetFiles(Path.Combine(famDir, "FamilyGFX"), "family*_face.jpg").Length > 0;
                     // house-exterior is written by the async capture
                     ok &= File.Exists(Path.Combine(famDir, "FamilyGFX", "house-exterior.jpg"));
+
+                    // ENG-29: faminfo_<id>.ini / .pub (native MakePublishingInfo).
+                    // Pins: both files exist, the decoded header block is exact,
+                    // all 11 dependencies are listed, the section ladder is
+                    // present, line endings are CRLF-only, and the .pub is the
+                    // simpleEncode transform of the .ini body (round-trip).
+                    var iniFiles = Directory.GetFiles(famDir, "faminfo_*.ini");
+                    ok &= iniFiles.Length == 1;
+                    if (iniFiles.Length == 1)
+                    {
+                        var iniBytes = File.ReadAllBytes(iniFiles[0]);
+                        var ini = System.Text.Encoding.Latin1.GetString(iniBytes);
+                        ok &= ini.StartsWith("[Content]\r\nType=FamilyHouse\r\n\r\n[FamilyHouse]\r\n");
+                        ok &= ini.Contains("NumDependencies=11\r\n");
+                        ok &= ini.Contains("DownloadPath=UserData\\Import\r\n");
+                        int depCount = 0;
+                        for (int i = 1; i <= 11; i++)
+                            if (ini.Contains("Dependency" + i + "=")) depCount++;
+                        ok &= depCount == 11;
+                        ok &= ini.Contains("\r\n[FamilyInfo]\r\n");
+                        ok &= ini.Contains("\r\n[FamilyDescription]\r\n");
+                        ok &= ini.Contains("\r\n[floors]\r\nnum=");
+                        ok &= ini.Contains("\r\n[walls]\r\nnum=");
+                        ok &= ini.Contains("\r\n[objects]\r\nnum=");
+                        bool crlfOnly = true;
+                        for (int i = 0; i < ini.Length; i++)
+                            if (ini[i] == '\n' && (i == 0 || ini[i - 1] != '\r')) { crlfOnly = false; break; }
+                        ok &= crlfOnly;
+                        var pubPath = Path.ChangeExtension(iniFiles[0], ".pub");
+                        ok &= File.Exists(pubPath);
+                        if (File.Exists(pubPath))
+                        {
+                            var back = Simitone.Client.UI.Model.OriginalWebExporter
+                                .SimpleDecode(File.ReadAllBytes(pubPath));
+                            ok &= back != null && back.Length == iniBytes.Length;
+                            if (back != null && back.Length == iniBytes.Length)
+                                for (int i = 0; i < back.Length; i++)
+                                    if (back[i] != iniBytes[i]) { ok = false; break; }
+                        }
+                        Log("AUTOTEST webexport faminfo=" + Path.GetFileName(iniFiles[0])
+                            + " bytes=" + iniBytes.Length + " deps=" + depCount
+                            + " writes=" + Simitone.Client.UI.Model.OriginalWebExporter.PublishingInfoWrites);
+                    }
                 }
                 // no template token may survive anywhere
                 foreach (var f in Directory.GetFiles(root, "*.html", SearchOption.AllDirectories))
