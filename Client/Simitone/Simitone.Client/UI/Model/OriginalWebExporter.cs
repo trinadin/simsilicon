@@ -60,10 +60,12 @@ namespace Simitone.Client.UI.Model
     /// view per floor (the native renders offscreen via HouseViewer.
     /// MakeWebPageThumbnail with a ShrinkWrap crop + a neighborhood overlay
     /// on the thumb — the overlay resource is not ported); the player's
-    /// wall/cutaway mode is kept for interiors; the faminfo_&lt;id&gt;.ini/.pub teleport metadata (a 64 KB
-    /// htmlEncrypt-scrambled dependency inventory written to Export/ by
-    /// MakePublishingInfo) is not ported — it serves TheSims.com teleport,
-    /// not the web pages. Job titles are gendered since EXP-16
+    /// wall/cutaway mode is kept for interiors; the faminfo_&lt;id&gt;.ini/.pub
+    /// publishing metadata (a 64,000-byte-capped htmlEncrypt/simpleEncode
+    /// dependency inventory written beside the pages by MakePublishingInfo —
+    /// called BY ExportHTML at file 0x221D68, so it is part of this export,
+    /// not a separate flow) is not yet ported — carded as ENG-29 with the
+    /// fully decoded section vocabulary and cipher. Job titles are gendered since EXP-16
     /// (cJob::GetName(GetGender==1) @ 0x1021d798; STR law in
     /// evidence/EXP-16/gendered-job-titles-law.md). All materials are original (templates,
     /// .ffn-rendered data, engine renders); no proprietary bytes enter the
