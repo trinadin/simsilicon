@@ -949,8 +949,8 @@ namespace Simitone.Client.UI.Model
         /// native enumerates per-outfit selectors, which the port does not
         /// model yet), and WebPages lists the emitted pages comma-separated.</summary>
         internal static string BuildPublishingIni(FSO.Files.Formats.IFF.Chunks.FAMI family,
-            string famName, IDictionary<string, string> tok, int numFloors, IList<uint> objectGuids,
-            int memberCount)
+            string famName, IDictionary<string, string> tok, IList<uint> floorPatterns,
+            IList<uint> wallStyles, IList<uint> objectGuids, int memberCount)
         {
             Func<string, string> val = k =>
             {
@@ -963,8 +963,7 @@ namespace Simitone.Client.UI.Model
             sb.Append("\r\n[FamilyHouse]\r\n");
             sb.Append("FamFile=").Append(ShortFileName(famName)).Append(".fam\r\n");
             sb.Append("FamilyStats=FamilyInfo\r\n");
-            sb.Append("GameVersion=")
-              .Append(FSO.Client.GlobalSettings.Default.ClientVersion ?? "").Append("\r\n");
+            sb.Append("GameVersion=").Append(PackagedVersion()).Append("\r\n");
             sb.Append("GameEdition=").Append(val("sims_game_edition")).Append("\r\n");
             sb.Append("HouseStats=HouseInfo\r\n");
             sb.Append("Description=FamilyDescription\r\n");
@@ -990,9 +989,10 @@ namespace Simitone.Client.UI.Model
             // decoded, so the rows carry an empty quoted value (not invented).
             for (int i = 0; i < PublishingBodySections; i++)
                 AppendBodySection(sb, PublishingDependencies[i], memberCount);
-            AppendInventorySection(sb, "floors", numFloors,
-                numFloors > 0 ? Seq(numFloors) : null);
-            AppendInventorySection(sb, "walls", 0, null);
+            AppendInventorySection(sb, "floors",
+                floorPatterns != null ? floorPatterns.Count : 0, floorPatterns);
+            AppendInventorySection(sb, "walls",
+                wallStyles != null ? wallStyles.Count : 0, wallStyles);
             AppendInventorySection(sb, "objects",
                 objectGuids != null ? objectGuids.Count : 0, objectGuids);
 
@@ -1027,6 +1027,32 @@ namespace Simitone.Client.UI.Model
             return l;
         }
 
+        /// <summary>The shipped build string. The native reads cRZVersion
+        /// (GetModuleVersion); the port's runtime ClientVersion is unset in
+        /// headless runs, so prefer the packaged version.txt the launcher
+        /// ships beside the executable.</summary>
+        private static string PackagedVersion()
+        {
+            foreach (var dir in new[]
+            {
+                FSO.Client.GlobalSettings.Default.StartupPath,
+                System.AppContext.BaseDirectory,   // the .app's MacOS dir (autotest too)
+            })
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(dir)) continue;
+                    var p = Path.Combine(dir, "version.txt");
+                    if (!File.Exists(p)) continue;
+                    var line = File.ReadAllLines(p);
+                    if (line.Length > 0 && !string.IsNullOrWhiteSpace(line[0]))
+                        return line[0].Trim();
+                }
+                catch { }
+            }
+            return FSO.Client.GlobalSettings.Default.ClientVersion ?? "";
+        }
+
         private static string ShortFileName(string famName)
         {
             var s = new string((famName ?? "Family").Where(char.IsLetterOrDigit).ToArray());
@@ -1045,11 +1071,41 @@ namespace Simitone.Client.UI.Model
         {
             try
             {
-                int floors = 0;
+                var floorPatterns = new List<uint>();
+                var wallStyles = new List<uint>();
                 var guids = new List<uint>();
                 try
                 {
-                    floors = CountFloors(vm);
+                    var arch = vm != null ? vm.Context.Architecture : null;
+                    if (arch != null)
+                    {
+                        // [floors] lists the distinct floor PATTERNS the house
+                        // uses (the native's dependency inventory), not levels.
+                        var seenF = new HashSet<ushort>();
+                        if (arch.Floors != null)
+                            foreach (var lvl in arch.Floors)
+                            {
+                                if (lvl == null) continue;
+                                foreach (var ft in lvl)
+                                    if (ft.Pattern != 0 && seenF.Add(ft.Pattern))
+                                        floorPatterns.Add(ft.Pattern);
+                            }
+                        // [walls] lists the distinct wall STYLES in use.
+                        var seenW = new HashSet<ushort>();
+                        if (arch.Walls != null)
+                            foreach (var lvl in arch.Walls)
+                            {
+                                if (lvl == null) continue;
+                                foreach (var wt in lvl)
+                                {
+                                    if (wt.Segments == 0) continue;
+                                    if (wt.TopLeftStyle != 0 && seenW.Add(wt.TopLeftStyle))
+                                        wallStyles.Add(wt.TopLeftStyle);
+                                    if (wt.TopRightStyle != 0 && seenW.Add(wt.TopRightStyle))
+                                        wallStyles.Add(wt.TopRightStyle);
+                                }
+                            }
+                    }
                     if (vm != null && vm.Entities != null)
                         foreach (var e in vm.Entities)
                         {
@@ -1074,7 +1130,8 @@ namespace Simitone.Client.UI.Model
                 catch { }
 
                 var body = Encoding.Latin1.GetBytes(
-                    BuildPublishingIni(family, famName, tok, floors, guids, memberCount));
+                    BuildPublishingIni(family, famName, tok, floorPatterns, wallStyles,
+                        guids, memberCount));
                 var id = family != null ? family.ChunkID : 0;
                 File.WriteAllBytes(Path.Combine(dir, "faminfo_" + id + ".ini"), body);
                 var pub = SimpleEncode(body);
