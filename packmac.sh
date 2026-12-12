@@ -16,6 +16,13 @@ for proj in Simitone.Client Simitone.Shared; do
   f="Client/Simitone/$proj/bin/Release/net9.0/$proj.dll"
   if [ -f "$f" ]; then cp -f "$f" "$SRC/$proj.dll"; fi
 done
+# The same stale-copy trap hits data files: publish/version.txt comes from
+# tso.client/bin, which is not rebuilt when only tso.common changes, so the
+# in-game version label can lag the bundle (it read 0.9.4 inside a 0.9.5 app).
+# version.txt's source of truth is tso.common.
+if [ -f FreeSO/TSOClient/tso.common/version.txt ]; then
+  cp -f FreeSO/TSOClient/tso.common/version.txt "$SRC/version.txt"
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -R "$SRC"/. "$APP/Contents/MacOS/"
