@@ -89,11 +89,12 @@ namespace Simitone.Client.UI.Panels
 
         /// <summary>UI-41: the open decision — hold-dwell OR drag, whichever
         /// fires first. Static so the gate pins the exact truth table.</summary>
-        /// Native polarity note: the engine fires on elapsed > 333 (strictly); the
-        /// port opens at >= 333 — a sub-frame difference at 60 Hz paint cadence.
+        /// Native polarity: the engine fires on elapsed &gt; 333 (strictly) —
+        /// `cmplw` + `ble` at cTSWinBtn::TSPaint (file 0x50CDC0), so exactly
+        /// 333 does not fire. The port matches that strict compare (2026-12-11).
         public static bool ShouldOpenPie(double heldMs, double dragPx)
         {
-            return heldMs >= DwellMs || dragPx >= DragThreshold;
+            return heldMs > DwellMs || dragPx >= DragThreshold;
         }
 
         // gate counters

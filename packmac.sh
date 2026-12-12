@@ -7,6 +7,15 @@ if [ "$1" = "arm64" ]; then SUF="-arm64"; fi
 SRC="publish/osx${SUF}"
 APP="dist/The Sims${SUF}.app"  # R156: native name (was Simitone${SUF}.app)
 NUGET="$PWD/.nuget-packages"
+# ENG-29 gotcha (2026-12-11): dotnet publish's incremental copy can leave a
+# STALE project assembly in publish/osx${SUF} (a gate then silently exercises
+# old code — the first ENG-29 "162/0" ran a Nov-3 client). Refresh the project
+# DLLs from their own Release output before assembling; a normal
+# `dotnet build Client/Simitone/<proj>/<proj>.csproj -c Release` produces them.
+for proj in Simitone.Client Simitone.Shared; do
+  f="Client/Simitone/$proj/bin/Release/net9.0/$proj.dll"
+  if [ -f "$f" ]; then cp -f "$f" "$SRC/$proj.dll"; fi
+done
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -R "$SRC"/. "$APP/Contents/MacOS/"

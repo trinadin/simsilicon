@@ -27070,7 +27070,8 @@ namespace Simitone.Client
                 // in ms; 10px drag stays the secondary arm.
                 bool dwell = !Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(332, 0)
                     && !Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(0, 9)
-                    && Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(333, 0)
+                    && !Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(333, 0)
+                    && Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(334, 0)
                     && Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(332, 10)
                     && Simitone.Client.UI.Panels.UIOriginalViewPie.ShouldOpenPie(1000, 3);
                 if (!dwell) diag += "dwell;";

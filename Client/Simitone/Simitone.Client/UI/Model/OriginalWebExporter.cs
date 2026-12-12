@@ -231,7 +231,7 @@ namespace Simitone.Client.UI.Model
                 }
 
                 // ---- ENG-29: faminfo_<id>.ini / .pub (native MakePublishingInfo) ----
-                WritePublishingInfo(famRoot, family, famName, baseTokens, vm);
+                WritePublishingInfo(famRoot, family, famName, baseTokens, vm, members.Count);
 
                 // ---- FamilyGFX ----
                 for (int i = 0; i < members.Count; i++)
@@ -949,7 +949,8 @@ namespace Simitone.Client.UI.Model
         /// native enumerates per-outfit selectors, which the port does not
         /// model yet), and WebPages lists the emitted pages comma-separated.</summary>
         internal static string BuildPublishingIni(FSO.Files.Formats.IFF.Chunks.FAMI family,
-            string famName, IDictionary<string, string> tok, int numFloors, IList<uint> objectGuids)
+            string famName, IDictionary<string, string> tok, int numFloors, IList<uint> objectGuids,
+            int memberCount)
         {
             Func<string, string> val = k =>
             {
@@ -983,8 +984,12 @@ namespace Simitone.Client.UI.Model
             sb.Append("WebPages=familyhome.html,house.html\r\n");
 
             // The eight body/outfit sections, then the three house sections.
+            // MakeIniBodyStringSection counts with CountMembers(Family*)
+            // (v=0x6DD80) — the eight body sections' num= is the FAMILY MEMBER
+            // count, one row per member. The native row VALUE source is not yet
+            // decoded, so the rows carry an empty quoted value (not invented).
             for (int i = 0; i < PublishingBodySections; i++)
-                AppendInventorySection(sb, PublishingDependencies[i], 0, null);
+                AppendBodySection(sb, PublishingDependencies[i], memberCount);
             AppendInventorySection(sb, "floors", numFloors,
                 numFloors > 0 ? Seq(numFloors) : null);
             AppendInventorySection(sb, "walls", 0, null);
@@ -1003,6 +1008,16 @@ namespace Simitone.Client.UI.Model
             for (int i = 0; i < values.Count; i++)
                 sb.Append(name).Append(i + 1).Append("=\"")
                   .Append(values[i].ToString("X8")).Append("\"\r\n");
+        }
+
+        /// <summary>One of the eight body/outfit sections: `[name]`, the decoded
+        /// CountMembers count, then one `name&lt;N&gt;=""` row per member.</summary>
+        private static void AppendBodySection(System.Text.StringBuilder sb, string name, int members)
+        {
+            sb.Append("\r\n[").Append(name).Append("]\r\n");
+            sb.Append("num=").Append(members).Append("\r\n");
+            for (int i = 1; i <= members; i++)
+                sb.Append(name).Append(i).Append("=\"\"\r\n");
         }
 
         private static IList<uint> Seq(int n)
@@ -1026,7 +1041,7 @@ namespace Simitone.Client.UI.Model
         /// export already uses). The id is Family+0x10c (the FAMI chunk id).</summary>
         internal static void WritePublishingInfo(string famRoot,
             FSO.Files.Formats.IFF.Chunks.FAMI family, string famName,
-            IDictionary<string, string> tok, FSO.SimAntics.VM vm)
+            IDictionary<string, string> tok, FSO.SimAntics.VM vm, int memberCount)
         {
             try
             {
@@ -1059,7 +1074,7 @@ namespace Simitone.Client.UI.Model
                 catch { }
 
                 var body = Encoding.Latin1.GetBytes(
-                    BuildPublishingIni(family, famName, tok, floors, guids));
+                    BuildPublishingIni(family, famName, tok, floors, guids, memberCount));
                 var id = family != null ? family.ChunkID : 0;
                 File.WriteAllBytes(Path.Combine(dir, "faminfo_" + id + ".ini"), body);
                 var pub = SimpleEncode(body);

@@ -175,8 +175,9 @@ idiom + a bounded watchdog. TWO consecutive 156/0 batteries on merged main
   scales it, and `InitMilliseconds` (file `0x18340`) calibrates that scale
   against a 500,000-unit (0.5 s) `UnsignedWide` window with the constants
   500.0 and 2.0 pinned in pool `0x5A2AE8` — i.e. scaling to exactly 1000
-  units/s = milliseconds. Only nit vs the port: native `>` where
-  UIOriginalViewPie uses `>=`. The view's
+  units/s = milliseconds. The port matches the native **strict** compare
+  (aligned 2026-12-11: `ShouldOpenPie` uses `heldMs > DwellMs`; `uiviewpie`
+  pins 333 false / 334 true). The view's
   cmd-13/pie path is the pie's own modal re-arm. Drag retained as secondary
   arm; 3D hold-steering excluded. `uiviewpie` pins the 332/333 boundary. UI-38b
   CLOSED the two unbanked filter laws (2026-10-09): **filter persistence**
