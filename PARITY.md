@@ -35,6 +35,28 @@ permanent-by-nature class (dead TheSims.com service payloads — the export
 machinery around them IS ported; no-surface audio items whose data never
 shipped, e.g. the snow-terrain field).
 
+**Three source-level scoped reductions, listed here so they are not only in
+code comments** (all in the autonomy gather,
+`tso.semantics/Primitives/VMFindBestAction.cs`; each carries its native
+addresses in place, and the `freewill`/`freewillvar`/`freewillwin` gates pin
+the behaviour end to end):
+
+1. the **vehicle-class {4,7} family-token override**
+   (`GetInventoryByNeighbourID` + `FindToken`) is not reproduced — a vehicle
+   that fails the flag gates stays rejected, because the port has no
+   per-family inventory count to compare;
+2. the **person-person gather tail** (`0x105C70..0x105CF4`) — social coverage
+   flows from avatar entities in module order instead of the target's
+   current-entry flags lookup;
+3. the **downtown-visitor outdoor restriction** (`0x105BC4..0x105C18`) — dead
+   in this mount: Simitone has no Downtown zoning, so the residential branch
+   is the only live one.
+
+These are reductions with stated rationale, not unknowns. Also source-scoped
+and deliberate: `ForceSnow`-driven weather now honours the natural snow lots
+(UI-43), and the faminfo `[objects]` inventory is the lot census because the
+port has no `ObjSelector` model (ENG-29).
+
 **Verified working** (the default 162-check battery boots the real game headlessly and
 exercises all of this on every change; `tools/run-autotest.sh`; opt-in batteries
 `nbr06`, `nbr05ui`, `nghbtns`, `freewillwin`, `moodlaw`, `trv05`, `hdserve`, `homepark`
