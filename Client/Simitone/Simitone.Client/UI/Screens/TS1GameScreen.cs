@@ -983,8 +983,15 @@ namespace Simitone.Client.UI.Screens
                     }
                 }
                 else
-                {   // remove it when it stops #TODO, don't do this on snow vacation lots
-                    if (TerrainSnowApplied)
+                {
+                    // Don't melt a lot that is snowy BY NATURE: the Vacation
+                    // snow lots (40-42, the same ids the footstep law keys on
+                    // via vm.TS1State.CurrentHouse) keep their snow when the
+                    // weather clears. ForceSnow(1) = "Summer" (SNOW -> GRASS).
+                    var lotNo = 0;
+                    try { lotNo = vm.TS1State?.CurrentHouse ?? 0; } catch { }
+                    bool naturalSnowLot = lotNo >= 40 && lotNo <= 42;
+                    if (TerrainSnowApplied && !naturalSnowLot)
                     {
                         var terrain = vm.Context.Blueprint.Terrain;
                         terrain.ForceSnow(1);
